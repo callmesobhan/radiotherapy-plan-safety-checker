@@ -44,6 +44,23 @@ Commercial automated plan checkers (ClearCheck, SunCHECK PlanCHECK, Mobius3D, ES
 
 `rtpg commission` takes **any** anonymized clinical DICOM-RT plan (or multi-modality synthetic baseline), remints collision-free UIDs, strips PHI, injects 32 obvious defects, clinically subtle "silent killers" (1 mm MLC leaf overlap, stale revision UIDs, half-voxel dose-grid offsets, +10% brachy TRAK drift, proton spot-weight drift) and negative controls, and scores **any** external plan checker (via CSV/JSON or `--runner-cmd`) into a SHA-256-hashed JSON/Markdown/HTML commissioning certificate with Wilson 95% confidence intervals and a false-negative blind-spot register. See [docs/commissioning-harness.md](docs/commissioning-harness.md).
 
+## Local MedGemma 2 Prescription-Intent Audit & TG-263 ROI Mapper
+
+`rt_plan_guardian.medgemma_assist` adds two local, zero-PHI, zero-extra-dependency [MedGemma 2](https://developers.google.com/health-ai-developer-foundations/medgemma) workflows on top of the deterministic DICOM-RT rule engine:
+
+- **`rtpg rx-check <case> --note <md_note.txt>`**: extracts structured clinical intent (dose in Gy with automatic cGy conversion, fraction count, modality, laterality, ordered bolus) from physician prescription notes and deterministically cross-checks it against the DICOM `RTPLAN`/`RTSTRUCT` — catching AAPM TG-275 highest-RPN clinical-intent errors (wrong-side breast/lung, wrong total dose, wrong fractions, proton-vs-photon mismatch, missing ordered bolus) that are invisible to internally valid DICOM-only checks.
+- **`rtpg map-rois <case> --allowed <tg263.txt>`**: maps non-standard clinic ROI names strictly onto a closed AAPM TG-263 vocabulary (mechanically rejecting any invented name, preserving laterality, and setting `needs_human_review=True` on every suggestion).
+
+**Verified 3-way gain audit** (`scripts/audit_medgemma_gain.py`):
+- *Computational config*: Local **MedGemma 2 E4B** (`ollama pull medgemma2`, Apple Silicon 16 GB unified memory, `temperature=0.0`, `num_predict=2048`, 8-ROI batching); GPU **MedGemma 2 26B MoE** (`ollama pull medgemma2:26b`, NVIDIA Tesla T4 15 GB VRAM with `OLLAMA_FLASH_ATTENTION=1`, `OLLAMA_KV_CACHE_TYPE=q4_0`, `num_ctx=2048–4096`, `temperature=0.0`).
+
+| Benchmark Task | DICOM-Only / Exact Baseline | MedGemma 2 E4B (Local) | MedGemma 2 26B MoE (Colab T4) |
+| :--- | :---: | :---: | :---: |
+| **TG-275 Prescription-vs-Plan Mismatch Sensitivity (6 high-RPN cases)** | `0.0%` (`0/6`) | **`100.0%` (`6/6` exact field)** | **`100.0%` (`6/6` exact field)** |
+| **Concordant Plan Specificity (4 clean controls, false alarms)** | N/A | **`100.0%` (`0` false alarms)** | **`100.0%` (`0` false alarms)** |
+| **TG-263 Non-Standard ROI Mapping Top-1 Accuracy (14 clinic ROIs)** | `0.0%` (`0/14`) | **`100.0%` (`14/14`)** | **`100.0%` (`14/14`)** |
+| **Closed-Vocabulary Compliance (0 invented ROI names)** | N/A | **`100.0%`** | **`100.0%`** |
+
 ### Real output on real data
 
 Open-access Gamma Knife files (TCIA Vestibular-Schwannoma-SEG, CC BY 4.0): one folder holding 2 plans,

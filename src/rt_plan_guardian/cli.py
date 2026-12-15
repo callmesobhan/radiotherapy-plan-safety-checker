@@ -35,8 +35,13 @@ from .config import builtin_rulesets, load_ruleset
 from .engine import ReviewReport, run_review
 from .errors import GuardianError
 from .loader import group_ignored, load_cases
+from .medgemma_assist import (
+    audit_plan_against_prescription_note,
+    suggest_tg263_mappings_with_medgemma,
+)
 from .models import Status, Verdict
 from .report import FORMATS, display_status, write_reports
+from .rules.structure import load_name_list
 from .synthetic import DEFECTS, TECHNIQUES, make_case
 
 EXIT_OK, EXIT_FAIL, EXIT_USAGE, EXIT_INCOMPLETE = 0, 1, 2, 3
@@ -388,7 +393,85 @@ def build_parser() -> argparse.ArgumentParser:
         help="exit 1 on PASS_WITH_WARNINGS too",
     )
     cm_score.set_defaults(func=_cmd_commission_score)
+
+    rx = sub.add_parser(
+        "rx-check",
+        help="cross-check DICOM-RT plan against an unstructured physician prescription note via local MedGemma 2",
+    )
+    rx.add_argument("paths", nargs="+", help="DICOM-RT file(s) or case directory")
+    rx.add_argument("--note", required=True, help="path to physician prescription note text file")
+    rx.add_argument("--model", default="medgemma2", help="Ollama MedGemma 2 model tag")
+    rx.add_argument("--base-url", default="http://127.0.0.1:11434", help="Ollama API base URL")
+    rx.add_argument("--json", action="store_true", help="emit JSON output")
+    rx.set_defaults(func=_cmd_rx_check)
+
+    mp = sub.add_parser(
+        "map-rois",
+        help="suggest AAPM TG-263 ROI name mappings for non-standard contours via local MedGemma 2",
+    )
+    mp.add_argument("paths", nargs="+", help="DICOM-RT file(s) or case directory")
+    mp.add_argument("--nomenclature", required=True, help="path to allowed TG-263 names file")
+    mp.add_argument("--model", default="medgemma2", help="Ollama MedGemma 2 model tag")
+    mp.add_argument("--base-url", default="http://127.0.0.1:11434", help="Ollama API base URL")
+    mp.add_argument("--json", action="store_true", help="emit JSON output")
+    mp.set_defaults(func=_cmd_map_rois)
     return p
+
+
+def _cmd_rx_check(args: argparse.Namespace) -> int:
+    case_set = load_cases(args.paths)
+    note_text = Path(args.note).read_text(encoding="utf-8")
+    audits = [
+        audit_plan_against_prescription_note(
+            ctx, note_text, model=args.model, base_url=args.base_url
+        )
+        for ctx in case_set.cases
+    ]
+    if args.json:
+        print(json.dumps([a.to_dict() for a in audits], indent=2))
+    else:
+        for a in audits:
+            print(f"Case {a.case_id}: {a.verdict}")
+            for d in a.discrepancies:
+                print(f"  [{d.severity}] {d.field}: {d.explanation}")
+    return EXIT_FAIL if any(a.verdict == "DISCREPANT" for a in audits) else EXIT_OK
+
+
+def _cmd_map_rois(args: argparse.Namespace) -> int:
+    case_set = load_cases(args.paths)
+    allowed = load_name_list(args.nomenclature)
+    out: list[dict[str, object]] = []
+    for ctx in case_set.cases:
+        roi_names = [g.name for g in ctx.rois.values()]
+        sugs = suggest_tg263_mappings_with_medgemma(
+            roi_names, allowed, model=args.model, base_url=args.base_url
+        )
+        out.append(
+            {
+                "case_id": ctx.case_id,
+                "suggestions": [
+                    {
+                        "original_name": s.original_name,
+                        "suggested_tg263": s.suggested_tg263,
+                        "confidence": s.confidence,
+                        "rationale": s.rationale,
+                        "needs_human_review": s.needs_human_review,
+                    }
+                    for s in sugs
+                ],
+            }
+        )
+    if args.json:
+        print(json.dumps(out, indent=2))
+    else:
+        for item in out:
+            print(f"Case {item['case_id']}:")
+            for s in item["suggestions"]:  # type: ignore[attr-defined]
+                print(
+                    f"  {s['original_name']} -> {s['suggested_tg263'] or '(no match)'} "
+                    f"(conf={s['confidence']:.2f}, human review required)"
+                )
+    return EXIT_OK
 
 
 def main(argv: Sequence[str] | None = None) -> int:
