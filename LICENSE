@@ -10,7 +10,7 @@ without a separate written commercial license from the Licensor.
 1. DEFINITIONS
 
 "Software" means the source code, scripts, binaries, configuration files,
-documentation, examples, and tests in this repository (https://github.com/callmesobhan/rt-plan-guardian), excluding
+documentation, examples, and tests in this repository (https://github.com/callmesobhan/radiotherapy-plan-safety-checker), excluding
 Third-Party Material (Section 5).
 
 "Licensor" means Sobhan Shahbazi (GitHub: @callmesobhan).
@@ -47,8 +47,8 @@ for the following non-commercial purposes:
       derivative research work that uses, builds upon, or evaluates the
       Software includes a clear citation crediting the Licensor and repository:
 
-          Sobhan Shahbazi (2026). rt-plan-guardian.
-          Available at: https://github.com/callmesobhan/rt-plan-guardian
+          Sobhan Shahbazi (2026). radiotherapy-plan-safety-checker.
+          Available at: https://github.com/callmesobhan/radiotherapy-plan-safety-checker
 
 3. RESTRICTIONS & PROHIBITED USES
 
@@ -70,7 +70,7 @@ this License intact and clearly mark Your changes.
 Commercial licenses and enterprise permissions are available directly from the
 Licensor. To request a commercial license, open an issue on the repository or
 contact Sobhan Shahbazi via GitHub (@callmesobhan):
-  https://github.com/callmesobhan/rt-plan-guardian
+  https://github.com/callmesobhan/radiotherapy-plan-safety-checker
 
 5. THIRD-PARTY MATERIAL
 
