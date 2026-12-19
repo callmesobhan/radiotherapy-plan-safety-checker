@@ -19,7 +19,7 @@
 
 ## Why
 
-A plan can be internally valid DICOM and still be wrong *as a set*: the dose file belongs to last week's revision, the prescription was edited but the beam doses were not, an ROI was renumbered, two files come from different patients, an MLC leaf pair crosses, a brachytherapy total air kerma no longer matches its dwell times. Humans catch these in chart review, but a checklist done by eye is slow and inconsistent. RT-Plan Guardian turns the cross-object checks into code that runs in seconds and leaves a record.
+A plan can be internally valid DICOM and still be wrong *as a set*: the dose file belongs to last week's revision, the prescription was edited but the beam doses were not, an ROI was renumbered, two files come from different patients, an MLC leaf pair crosses, a brachytherapy total air kerma no longer matches its dwell times. Humans catch these in chart review, but a checklist done by eye is slow and inconsistent. Radiotherapy Plan Safety Checker turns the cross-object checks into code that runs in seconds and leaves a record.
 
 ## Quickstart
 
@@ -180,7 +180,7 @@ RTPG_REAL_DATA=$PWD/open_data pytest -m realdata     # + real-data regression te
 ## Repository layout
 
 ```text
-rt-plan-guardian/
+radiotherapy-plan-safety-checker/
 ├── src/rt_plan_guardian/
 │   ├── loader.py        # classify by SOP Class UID, hash files, assemble cases by UID
 │   ├── context.py       # PlanContext: one case + cached geometry + target/isodose resolution
